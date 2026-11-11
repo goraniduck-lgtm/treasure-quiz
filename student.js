@@ -33,12 +33,13 @@
     lastKey = "join";
     app.innerHTML = `${banner()}
       <div class="card">
-        <div class="hero">${L.CHEST}<h1>보물 찾기 퀴즈</h1><p>선생님이 알려 준 방 코드와 내 이름을 적어요.</p></div>
+        <div class="hero">${L.CHEST}<h1>보물 찾기 퀴즈</h1><p>선생님이 알려 준 방 코드와 내 닉네임을 적어요.</p></div>
         <form class="namebox" id="jf">
           <label for="code">방 코드</label>
           <input id="code" class="codein" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" value="${esc((me && me.code) || "")}" placeholder="0000">
-          <label for="nm">이름 또는 번호</label>
-          <input id="nm" autocomplete="off" maxlength="20" value="${esc((me && me.name) || "")}" placeholder="예) 12번 김보물">
+          <label for="nm">닉네임</label>
+          <input id="nm" autocomplete="off" maxlength="20" value="${esc((me && me.name) || "")}" placeholder="예) 보물왕">
+          <p class="small">개인정보를 지키기 위해 진짜 이름 대신 닉네임을 적어요.</p>
           <p class="err-text" id="je">${esc(joinErr)}</p>
           <button class="go" id="jb" type="submit">들어가기</button>
         </form>

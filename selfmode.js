@@ -381,7 +381,7 @@
       if (st.phase === "lobby") {
         left = `<div class="card wait"><h2>${esc(Q.title)}</h2>
           <div class="qrbox">${L.qrHTML(studentUrl() + "?room=" + code)}</div>
-          <p>이 QR을 찍으면 방 코드 <b>${esc(code)}</b>가 채워진 화면이 열려요. 이름을 확인하고 들어오면 오른쪽에 나타나요.</p>
+          <p>이 QR을 찍으면 방 코드 <b>${esc(code)}</b>가 채워진 화면이 열려요. 닉네임을 적고 들어오면 오른쪽에 나타나요.</p>
           <p class="small">${esc(Q.subtitle || "")}</p>
           <div class="meta"><span class="chip">학생 스스로 진행</span><span class="chip">제한 시간 ${mins}분</span><span class="chip">문제 ${Q.questions.length}개를 섞어서</span></div>
           <div class="meta">${effOn.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div></div>`;
@@ -391,7 +391,7 @@
         var feedCard = feed ? `<div class="card"><h2 class="ttitle" style="text-align:left;font-size:1.3rem">카드 소식</h2><ul class="feed">${feed}</ul></div>` : "";
         const seg = rv ? `<div class="viewseg" role="group" aria-label="순위 화면">${[["board", "순위표"], ["race", "레이싱"], ["climb", "높이 오르기"]].map(([k, t]) => `<button data-view="${k}" class="${view === k ? "on" : ""}">${t}</button>`).join("")}</div>` : "";
         left = `<div class="card" ${view === "board" ? "" : `id="rvcard"`}><div class="roster-head"><h2>${st.phase === "end" ? "최종 순위" : "실시간 순위"}</h2>${seg}${view !== "board" ? `<button class="go ghost fsbtn" id="rvfull">전체 화면</button>` : ""}
-            <label class="toggle"><input type="checkbox" id="names" ${showNames ? "checked" : ""}>이름 보기</label></div>
+            <label class="toggle"><input type="checkbox" id="names" ${showNames ? "checked" : ""}>닉네임 보기</label></div>
           ${view === "board" ? `<div class="lead">${board || `<p class="small">아직 기록이 없어요.</p>`}</div>` : `<div id="rvslot"></div>`}<div id="perq">${perQ}</div></div>
           <div id="feedwrap">${feedCard}</div>`;
         if (st.phase === "run") ctrl = `<button class="go ghost" id="plus">+1분</button>${confirmEnd ? `<button class="go danger" id="stopyes">지금 끝내기</button><button class="go ghost" id="stopno">취소</button>` : `<button class="go ghost" id="stop">지금 끝내기</button>`}`;
