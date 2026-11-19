@@ -993,6 +993,191 @@
     const target = big ? Math.max(...pairs) : Math.min(...pairs);
     return frq(`수 카드 ${R.shuffle(ds).join(", ")} 중 2장을 골라 분모가 ${n}인 대분수를 만들려고 합니다.\n만들 수 있는 가장 ${big ? "큰" : "작은"} 대분수에 {1 1/${n}}을(를) 더하면 얼마인가요?`, target + n + 1, n, { explain: `가장 ${big ? "큰" : "작은"} 대분수는 ${fm(target, n)}이에요.` });
   };
+  // =====================================================================
+  // 5단원 꺾은선그래프: 상황(기온·키·무게·판매량…)과 값을 뽑아 그래프를 그려 묻는다
+  // =====================================================================
+  const lgr = v => Math.round(v * 100) / 100;
+  const LGX = {
+    time: { xs: ["9", "10", "11", "12", "1", "2"], xn: ["오전 9시", "오전 10시", "오전 11시", "낮 12시", "오후 1시", "오후 2시"], xu: "시", xlab: "시각",
+      mid: ["오전 9시 30분", "오전 10시 30분", "오전 11시 30분", "낮 12시 30분", "오후 1시 30분"] },
+    month: { xs: ["3", "4", "5", "6", "7", "8"], xn: ["3월", "4월", "5월", "6월", "7월", "8월"], xu: "월", xlab: "월", mid: ["3월 15일", "4월 15일", "5월 15일", "6월 15일", "7월 15일"] },
+    rmonth: { xs: ["4", "5", "6", "7", "8", "9"], xn: ["4월", "5월", "6월", "7월", "8월", "9월"], xu: "월", xlab: "월" },
+    day: { xs: ["월", "화", "수", "목", "금"], xn: ["월요일", "화요일", "수요일", "목요일", "금요일"], xu: "요일", xlab: "요일" },
+    date: { xs: ["1", "2", "3", "4", "5", "6"], xn: ["1일", "2일", "3일", "4일", "5일", "6일"], xu: "일", xlab: "날짜" },
+    year: { xs: ["2019", "2020", "2021", "2022", "2023", "2024"], xn: ["2019년", "2020년", "2021년", "2022년", "2023년", "2024년"], xu: "년", xlab: "연도" },
+    grade: { xs: ["1", "2", "3", "4", "5"], xn: ["1학년", "2학년", "3학년", "4학년", "5학년"], xu: "학년", xlab: "학년" },
+  };
+  const LG = [
+    { key: "temp", x: "time", title: "시각별 운동장의 기온", ylab: "기온", unit: "℃", subj: "기온", hi: "가장 높았던", lo: "가장 낮았던", up: "올라갔습니다", dn: "내려갔습니다", steps: [1, 2], bases: [0], shape: "hill" },
+    { key: "bean", x: "month", title: "월별 강낭콩 줄기의 길이", ylab: "길이", unit: "cm", subj: "강낭콩 줄기의 길이", hi: "가장 길었던", lo: "가장 짧았던", up: "길어졌습니다", dn: "짧아졌습니다", steps: [1, 2], bases: [0], shape: "up" },
+    { key: "dog", x: "month", title: "월별 강아지의 무게", ylab: "무게", unit: "kg", subj: "강아지의 무게", hi: "가장 무거웠던", lo: "가장 가벼웠던", up: "무거워졌습니다", dn: "가벼워졌습니다", steps: [0.5, 1], bases: [0], shape: "up" },
+    { key: "milk", x: "day", title: "요일별 우유 판매량", ylab: "판매량", unit: "개", subj: "우유 판매량", hi: "가장 많았던", lo: "가장 적었던", up: "늘었습니다", dn: "줄었습니다", steps: [2, 5, 10], bases: [0], shape: "any" },
+    { key: "rain", x: "rmonth", title: "월별 강수량", ylab: "강수량", unit: "mm", subj: "강수량", hi: "가장 많았던", lo: "가장 적었던", up: "늘었습니다", dn: "줄었습니다", steps: [10, 20], bases: [0], shape: "hill" },
+    { key: "book", x: "month", title: "월별 도서관에서 빌린 책의 수", ylab: "책의 수", unit: "권", subj: "빌린 책의 수", hi: "가장 많았던", lo: "가장 적었던", up: "늘었습니다", dn: "줄었습니다", steps: [1, 2], bases: [0], shape: "any" },
+    { key: "rope", x: "date", title: "날짜별 줄넘기 기록", ylab: "기록", unit: "회", subj: "줄넘기 기록", hi: "가장 많았던", lo: "가장 적었던", up: "늘었습니다", dn: "줄었습니다", steps: [5, 10], bases: [0], shape: "any" },
+    // 물결선이 어울리는 자료 (값이 크고 변화가 작음)
+    { key: "water", x: "year", title: "연도별 1인당 하루 물 사용량", ylab: "사용량", unit: "L", subj: "1인당 하루 물 사용량", hi: "가장 많았던", lo: "가장 적었던", up: "늘었습니다", dn: "줄었습니다", steps: [1, 2], bases: [270, 275, 280], shape: "any", wave: true },
+    { key: "height", x: "grade", title: "학년별 하람이의 키", ylab: "키", unit: "cm", subj: "하람이의 키", hi: "가장 컸던", lo: "가장 작았던", up: "커졌습니다", dn: "작아졌습니다", steps: [1, 2], bases: [110, 115, 120], shape: "up", wave: true },
+    { key: "room", x: "time", title: "시각별 교실의 온도", ylab: "온도", unit: "℃", subj: "교실의 온도", hi: "가장 높았던", lo: "가장 낮았던", up: "올라갔습니다", dn: "내려갔습니다", steps: [0.5], bases: [18, 20], shape: "hill", wave: true },
+  ];
+  /** 자료 뽑기. opts: wave true|false, ctx [키…], m (세로 눈금 몇 칸마다 숫자를 쓸지), test(D) 조건 */
+  function lgData(R, o = {}) {
+    let pool = LG.filter(c => (o.ctx ? o.ctx.includes(c.key) : o.wave === true ? c.wave : o.wave === false ? !c.wave : true));
+    if (o.timeOnly) pool = pool.filter(c => LGX[c.x].mid && ["temp", "bean", "dog", "room"].includes(c.key));   // 중간값을 짐작할 수 있는 연속 자료만
+    for (let t = 0; t < 400; t++) {
+      const c = R.pick(pool), X = LGX[c.x], n = X.xs.length, s = R.pick(c.steps), base = R.pick(c.bases), nG = R.int(8, 11);
+      const ks = [];
+      if (c.shape === "up") { let k = R.int(1, 3); for (let i = 0; i < n; i++) { ks.push(k); k += R.int(0, 3); } }
+      else if (c.shape === "hill") { const top = R.int(2, n - 2); let k = R.int(1, 4); for (let i = 0; i < n; i++) { ks.push(k); k += i < top ? R.int(1, 3) : -R.int(0, 3); } }
+      else for (let i = 0; i < n; i++) ks.push(R.int(1, nG));
+      if (Math.max(...ks) > nG || Math.min(...ks) < 1) continue;
+      const m = o.m || (nG > 10 ? 2 : R.pick([1, 1, 2])), vals = ks.map(k => lgr(base + k * s));
+      const D = { c, X, n, s, base, nG, ks, vals, m };
+      if (o.test && !o.test(D)) continue;
+      return D;
+    }
+    return null;
+  }
+  const lgv = v => String(lgr(v));
+  /** 그래프 그림. opt.hide: 점을 찍지 않을 자리, opt.small: 보기용 작은 그림, opt.noWave: 물결선 없이 0부터 */
+  function lgFig(D, opt = {}) {
+    const { c, X, n, s, nG, ks } = D, small = !!opt.small;
+    let base = D.base, nGrid = nG, kk = ks.slice();
+    if (opt.noWave && base) { nGrid = Math.ceil((base + nG * s) / (s * 10)) * 10; kk = ks.map(k => k + base / s); base = 0; }
+    const m = opt.noWave && D.base ? 10 : D.m;
+    const W = small ? 260 : 440, X0 = small ? 34 : 70, X1 = W - (small ? 14 : 40), top = small ? 18 : 52, Yb = small ? 150 : 256, wave = base > 0;
+    const Y0 = wave ? Yb - 24 : Yb, cell = (Y0 - top) / nGrid, dx = (X1 - X0) / n, xp = i => X0 + dx * (i + 0.5), yp = k => Y0 - k * cell;
+    const fs = small ? 11 : 15, thin = "stroke:#C9D6E6;stroke-width:1";
+    let d = "";
+    if (!small) d += `<text x="${W / 2}" y="24" style="font-size:18px">${c.title}</text><text x="${X0 - 6}" y="${top - 14}" style="font-size:14px;text-anchor:middle">(${c.unit})</text>`;
+    for (let k = 0; k <= nGrid; k++) {
+      d += ln(X0, yp(k), X1, yp(k), thin);
+      if (k % (small ? Math.max(m, 2) : m) === 0) d += `<text x="${X0 - (small ? 4 : 8)}" y="${f1(yp(k) + (small ? 4 : 5))}" style="font-size:${small ? 10 : fs}px;text-anchor:end">${lgv(base + k * s)}</text>`;
+    }
+    for (let i = 0; i < n; i++) d += ln(xp(i), top, xp(i), Y0, thin);
+    d += ln(X0, top - 6, X0, Yb, "stroke-width:2.5") + ln(X0, Yb, X1, Yb, "stroke-width:2.5");
+    if (wave) {
+      const ym = (Yb + Y0) / 2, pts = off => { let p = []; for (let x = X0 - 10; x <= X1; x += 8) p.push(`${x},${f1(ym + off + ((x / 8) % 2 ? -3 : 3))}`); return p.join(" "); };
+      d += `<polyline points="${pts(-4)}" style="stroke-width:1.8"/><polyline points="${pts(4)}" style="stroke-width:1.8"/>`;
+      d += `<text x="${X0 - (small ? 4 : 8)}" y="${Yb + 5}" style="font-size:${small ? 10 : fs}px;text-anchor:end">0</text>`;
+    }
+    const P = kk.map((k, i) => [xp(i), yp(k)]).filter((_, i) => i !== opt.hide);
+    const segs = []; let cur = [];
+    kk.forEach((k, i) => { if (i === opt.hide) { if (cur.length) segs.push(cur); cur = []; } else cur.push([xp(i), yp(k)]); });
+    if (cur.length) segs.push(cur);
+    segs.forEach(sg => { if (sg.length > 1) d += `<polyline points="${sg.map(p => f1(p[0]) + "," + f1(p[1])).join(" ")}" style="stroke:#2F6FB3;stroke-width:${small ? 2.5 : 3}"/>`; });
+    P.forEach(p => (d += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${small ? 3.5 : 5}" style="fill:#2F6FB3;stroke:#fff;stroke-width:1.5"/>`));
+    for (let i = 0; i < n; i++) d += `<text x="${f1(xp(i))}" y="${Yb + (small ? 15 : 22)}" style="font-size:${small ? 11 : fs}px">${X.xs[i]}</text>`;
+    if (!small) d += `<text x="${W - 18}" y="${Yb + 22}" style="font-size:13px">(${X.xu})</text>`;
+    return { w: W, h: Yb + (small ? 22 : 34), draw: d };
+  }
+  const lgQ = (D, text, extra) => Object.assign({ figure: lgFig(D) }, extra || {}, { text });
+
+  /** 값 읽기 */
+  G["lg.read"] = (R, o) => {
+    const D = lgData(R, o), i = R.int(0, D.n - 1);
+    return Object.assign(cnt(`${D.X.xn[i]} ${D.c.subj}은(는) 몇 ${D.c.unit}인가요?`, D.vals[i], D.c.unit), { figure: lgFig(D) });
+  };
+  /** 세로 눈금 한 칸의 크기 */
+  G["lg.step"] = (R, o) => {
+    const D = lgData(R, Object.assign({ m: R.pick([2, 5]) }, o));
+    return Object.assign(cnt("세로 눈금 한 칸의 크기는 몇 " + D.c.unit + "인가요?", D.s, D.c.unit), { figure: lgFig(D), explain: `숫자가 쓰인 눈금 사이가 ${D.m}칸이고, 그 차가 ${lgv(D.s * D.m)} ${D.c.unit}예요.` });
+  };
+  /** 가로·세로가 나타내는 것 */
+  G["lg.axis"] = (R, o) => {
+    const D = lgData(R, o), ask = R.pick(["가로", "세로"]), right = ask === "가로" ? D.X.xlab : D.c.ylab;
+    const pool = [...new Set([D.X.xlab, D.c.ylab, "제목", "눈금 한 칸의 크기", ...["학생 수", "날씨", "장소"]])].filter(x => x !== right);
+    const opts = R.shuffle([right, ...R.shuffle(pool).slice(0, 3)]);
+    return choice(`꺾은선그래프의 ${ask}는 무엇을 나타내나요?`, opts, opts.indexOf(right) + 1, { figure: lgFig(D) });
+  };
+  /** 가장 큰(작은) 때 */
+  G["lg.ext"] = (R, o) => {
+    const big = R.chance(0.5), D = lgData(R, Object.assign({ test: D => { const t = big ? Math.max(...D.vals) : Math.min(...D.vals); return D.vals.filter(v => v === t).length === 1; } }, o));
+    const t = big ? Math.max(...D.vals) : Math.min(...D.vals);
+    return choice(`${D.c.subj}이(가) ${big ? D.c.hi : D.c.lo} 때는 언제인가요?`, D.X.xn.slice(0, D.n), D.vals.indexOf(t) + 1, { figure: lgFig(D) });
+  };
+  /** 두 때의 차 */
+  G["lg.diff"] = (R, o) => {
+    const D = lgData(R, Object.assign({ test: D => new Set(D.vals).size > 2 }, o));
+    let i, j; do { i = R.int(0, D.n - 1); j = R.int(0, D.n - 1); } while (i === j || D.vals[i] === D.vals[j]);
+    [i, j] = [Math.min(i, j), Math.max(i, j)];
+    return Object.assign(cnt(`${D.X.xn[i]}와(과) ${D.X.xn[j]}의 ${D.c.subj} 차는 몇 ${D.c.unit}인가요?`, lgr(Math.abs(D.vals[i] - D.vals[j])), D.c.unit), { figure: lgFig(D) });
+  };
+  /** 변화가 가장 큰(작은) 때 */
+  G["lg.change"] = (R, o) => {
+    const big = o.small ? false : o.big ? true : R.chance(0.7);
+    const dif = D => D.ks.slice(1).map((k, i) => Math.abs(k - D.ks[i]));
+    const D = lgData(R, Object.assign({ test: D => { const ds = dif(D), t = big ? Math.max(...ds) : Math.min(...ds); return ds.filter(x => x === t).length === 1 && (big ? t > 0 : true); } }, o));
+    const ds = dif(D), t = big ? Math.max(...ds) : Math.min(...ds), opts = ds.map((_, i) => `${D.X.xn[i]}와(과) ${D.X.xn[i + 1]} 사이`);
+    return choice(`${D.c.subj}의 변화가 가장 ${big ? "큰" : "작은"} 때는 언제와 언제 사이인가요?`, opts, ds.indexOf(t) + 1, { figure: lgFig(D), explain: big ? "선분이 가장 많이 기울어진 곳을 찾아요." : "선분이 가장 적게 기울어진 곳을 찾아요." });
+  };
+  /** 늘었는지 줄었는지 */
+  G["lg.trend"] = (R, o) => {
+    const D = lgData(R, o), i = R.int(0, D.n - 2), a = D.vals[i], b = D.vals[i + 1];
+    const opts = [D.c.up, D.c.dn, "변화가 없습니다"], ans = b > a ? 1 : b < a ? 2 : 3;
+    return choice(`${D.X.xn[i]}부터 ${D.X.xn[i + 1]}까지 ${D.c.subj}은(는) 어떻게 변했나요?`, opts, ans, { figure: lgFig(D) });
+  };
+  /** 조사하지 않은 중간 때 짐작하기 */
+  G["lg.between"] = (R, o) => {
+    const D = lgData(R, Object.assign({ timeOnly: true }, o));
+    let i, t = 0; do { i = R.int(0, D.n - 2); t++; } while (Math.abs(D.ks[i + 1] - D.ks[i]) < 2 && t < 50);
+    const a = D.vals[i], b = D.vals[i + 1], mid = lgr((a + b) / 2), lo = Math.min(a, b), hi = Math.max(a, b);
+    const opts = [...new Set([mid, lgr(lo - D.s * 2), lgr(hi + D.s * 2), lgr(hi + D.s * 4)])].filter(v => v >= 0);
+    const ord = R.shuffle(opts.slice(0, 4));
+    return choice(`${D.X.mid[i]}의 ${D.c.subj}은(는) 약 몇 ${D.c.unit}였을까요?`, ord.map(v => `약 ${lgv(v)} ${D.c.unit}`), ord.indexOf(mid) + 1, { figure: lgFig(D), explain: `${D.X.xn[i]}와(과) ${D.X.xn[i + 1]}의 가운데쯤이므로 ${lgv(lo)} ${D.c.unit}보다 크고 ${lgv(hi)} ${D.c.unit}보다 작아요.` });
+  };
+  /** 다음에는 어떻게 될까 */
+  G["lg.predict"] = (R, o) => {
+    const D = lgData(R, Object.assign({ test: D => D.ks.slice(1).every((k, i) => k > D.ks[i]) }, o, { ctx: ["bean", "dog", "height"] }));
+    const FUT = { "길어졌습니다": "길어질", "짧아졌습니다": "짧아질", "무거워졌습니다": "무거워질", "가벼워졌습니다": "가벼워질", "커졌습니다": "커질", "작아졌습니다": "작아질" };
+    const right = `${FUT[D.c.up]} 것 같습니다.`, opts = R.shuffle([right, `${FUT[D.c.dn]} 것 같습니다.`, "변화가 없을 것 같습니다."]);
+    return choice(`그래프를 보고, 다음 조사 때 ${D.c.subj}은(는) 어떻게 될지 알맞게 짐작한 것을 고르세요.`, opts, opts.indexOf(right) + 1, { figure: lgFig(D), explain: "그래프가 계속 올라가고 있어요." });
+  };
+  /** 물결선으로 생략한 부분 */
+  G["lg.waveCut"] = (R, o) => {
+    const D = lgData(R, { wave: true });
+    const right = `0 ${D.c.unit}부터 ${D.base} ${D.c.unit}까지`, opts = R.shuffle([right, `${D.base} ${D.c.unit}부터 ${lgv(D.base + D.nG * D.s)} ${D.c.unit}까지`, `${D.X.xn[0]}부터 ${D.X.xn[1]}까지`, "줄인 부분이 없습니다"]);
+    return choice("이 꺾은선그래프에서 물결선으로 줄여서 나타낸 부분은 어디인가요?", opts, opts.indexOf(right) + 1, { figure: lgFig(D), explain: "물결선은 자료가 없는 0과 가장 작은 값 사이에 넣어요." });
+  };
+  /** 물결선이 있는 그래프와 없는 그래프 중 변화가 잘 보이는 것 */
+  G["lg.waveWhich"] = R => {
+    const D = lgData(R, { wave: true }), first = R.chance(0.5);
+    const A = { figure: lgFig(D, { small: true, noWave: true }) }, B = { figure: lgFig(D, { small: true }) };
+    return choice(`같은 자료를 두 꺾은선그래프로 나타냈습니다. ${D.c.subj}의 변화가 더 뚜렷하게 보이는 그래프를 고르세요.`, first ? [A, B] : [B, A], first ? 2 : 1, { explain: "물결선을 넣어 필요 없는 부분을 줄이면 눈금 한 칸을 작게 할 수 있어서 변화가 잘 보여요." });
+  };
+  /** 물결선을 넣을 때 세로 눈금을 어디서 시작할까 */
+  G["lg.waveStart"] = R => {
+    const D = lgData(R, { wave: true }), lo = Math.min(...D.vals), hi = Math.max(...D.vals), start = D.base;
+    const opts = [...new Set([start, 0, lgr(lo + D.s * 2), hi])];
+    const ord = R.shuffle(opts);
+    return choice(`${D.c.subj}을(를) 조사했더니 가장 작은 값이 ${lgv(lo)} ${D.c.unit}, 가장 큰 값이 ${lgv(hi)} ${D.c.unit}였습니다.\n물결선을 넣어 꺾은선그래프로 나타낼 때, 물결선 위의 세로 눈금은 몇부터 시작하면 좋을까요?`,
+      ord.map(v => `${lgv(v)} ${D.c.unit}`), ord.indexOf(start) + 1, { explain: "가장 작은 값보다 조금 작은 수부터 시작해야 모든 자료를 나타낼 수 있어요." });
+  };
+  /** 표를 보고 점 찍을 자리 */
+  G["lg.place"] = (R, o) => {
+    const D = lgData(R, o), i = R.int(1, D.n - 1);
+    return Object.assign(cnt(`${D.X.xn[i]}의 ${D.c.subj}은(는) ${lgv(D.vals[i])} ${D.c.unit}입니다. 이 점을 찍으려면\n${D.base ? `물결선 위의 ${D.base}에서` : "0에서"} 세로 눈금 몇 칸 위에 찍어야 하나요?`, D.ks[i], "칸"),
+      { figure: lgFig(D, { hide: i }), explain: `세로 눈금 한 칸은 ${lgv(D.s)} ${D.c.unit}예요.` });
+  };
+  /** 세로 눈금이 적어도 몇 칸 필요한가 */
+  G["lg.cells"] = R => {
+    const s = R.pick([1, 2, 5, 10]), k = R.int(8, 20), V = s * k - R.int(0, s - 1);
+    return cnt(`가장 큰 값이 ${V}인 자료를 꺾은선그래프로 나타내려고 합니다. 세로 눈금 한 칸이 ${s}을(를) 나타내게 하면\n세로 눈금은 0부터 적어도 몇 칸이 있어야 하나요?`, Math.ceil(V / s), "칸");
+  };
+  /** 표와 같은 그래프 고르기 */
+  G["lg.match"] = (R, o) => {
+    const D = lgData(R, Object.assign({ test: D => new Set(D.ks).size >= 3 }, o));
+    const vary = () => { for (let t = 0; t < 50; t++) { const ks = D.ks.slice(), i = R.int(0, D.n - 1), j = R.int(0, D.n - 1); if (t % 2) { if (i === j || ks[i] === ks[j]) continue; [ks[i], ks[j]] = [ks[j], ks[i]]; } else { const nk = ks[i] + R.pick([-2, -1, 1, 2]); if (nk < 1 || nk > D.nG) continue; ks[i] = nk; } return ks; } return null; };
+    const alts = []; while (alts.length < 2) { const v = vary(); if (v && v.join() !== D.ks.join() && !alts.some(a => a.join() === v.join())) alts.push(v); }
+    const list = R.shuffle([D.ks, ...alts]);
+    const table = D.X.xn.slice(0, D.n).map((x, i) => `${x} ${lgv(D.vals[i])}`).join(", ");
+    return choice(`${D.c.title} (단위: ${D.c.unit})\n${table}\n표를 바르게 나타낸 꺾은선그래프를 고르세요.`, list.map(ks => ({ figure: lgFig(Object.assign({}, D, { ks }), { small: true }) })), list.indexOf(D.ks) + 1);
+  };
+  /** 전체 합 (수를 세는 자료) */
+  G["lg.sum"] = R => {
+    const D = lgData(R, { ctx: ["milk", "book", "rope"] });
+    return Object.assign(cnt(`${D.X.xn[0]}부터 ${D.X.xn[D.n - 1]}까지 ${D.c.subj}은(는) 모두 몇 ${D.c.unit}인가요?`, D.vals.reduce((a, b) => a + b, 0), D.c.unit), { figure: lgFig(D) });
+  };
   /** 문항 틀 → 실제 문항 (같은 씨앗이면 항상 같은 문제) */
   L.instantiate = (t, seed) => {
     if (t && !t.gen && t.shuffle && Array.isArray(t.options)) {      // 고정 문항: 보기 순서만 섞기
@@ -1007,6 +1192,7 @@
     const q = g(makeRng(seed + "|" + t.gen + "|" + JSON.stringify(t.opts || {})), t.opts || {});
     q.text = fixJosa(q.text);
     if (q.explain) q.explain = fixJosa(q.explain);
+    if (Array.isArray(q.options)) q.options = q.options.map(o => (typeof o === "string" ? fixJosa(o) : o));
     return Object.assign({}, q, t.points != null ? { points: t.points } : {}, { _gen: t.gen });
   };
 })();
