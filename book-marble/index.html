@@ -159,12 +159,31 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .cell.spot.gold{outline:calc(var(--u)*.55) solid var(--gold);outline-offset:calc(var(--u)*.05)}
 @keyframes spot{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 .cell.flash{outline:calc(var(--u)*.55) solid #fff;z-index:3}
-.tokens{position:absolute;left:0;right:0;bottom:calc(var(--u)*1.4);display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:calc(var(--u)*.1) calc(var(--u)*.25);padding:0 calc(var(--u)*.4);pointer-events:none;--tk:calc(var(--u)*3)}
+.tokens{position:absolute;z-index:40;left:0;right:0;bottom:calc(var(--u)*1.4);display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:calc(var(--u)*.1) calc(var(--u)*.25);padding:0 calc(var(--u)*.4);pointer-events:none;--tk:calc(var(--u)*3)}
 .cell.corner .tokens{bottom:calc(var(--u)*1.6)}
 
 /* ---------- 입체 건물 (SVG 사선 투영: 앞면·옆면·윗면) ---------- */
-.bld{display:block;flex:none;width:calc(var(--u)*6.2);height:calc(var(--u)*4.85);transform-origin:50% 92%;animation:rise .55s cubic-bezier(.3,1.6,.5,1);overflow:visible}
-@keyframes rise{0%{transform:scaleY(0) scaleX(.6)}60%{transform:scaleY(1.12) scaleX(.96)}100%{transform:none}}
+/* 팝업북 건물: 칸과 같은 격자 자리에 겹친 층. 아래 줄일수록 앞(z-index), 말과 가격 글자는 건물보다 앞 */
+.bpop{position:relative;pointer-events:none;width:100%;height:100%;align-self:stretch;justify-self:stretch}
+.bpop .pp{position:absolute;left:50%;bottom:calc(var(--u)*3.75);width:calc(var(--u)*9.8);height:calc(var(--u)*8.82);margin-left:calc(var(--u)*-4.9)}
+.bpop svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bpop .pcard{transform-origin:50% 93.5%;transform:perspective(calc(var(--u)*28)) rotateX(16deg)}
+.bpop .sh{opacity:.3}
+.bpop .sh *{fill:#3a2408!important;stroke:#3a2408!important}
+.bpop .sh path[fill="none"]{fill:none!important}
+.bpop .ol *{fill:#fffdf6!important;stroke:#fffdf6!important;stroke-width:3.4px;stroke-linejoin:round}
+.bpop .ol path[fill="none"],.bpop .ed path[fill="none"]{fill:none!important}
+.bpop .ed *{fill:#8a7550!important;stroke:#8a7550!important;stroke-width:4.6px;stroke-linejoin:round}
+.bpop.up .pcard{animation:popup .95s cubic-bezier(.3,.9,.35,1) both}
+.bpop.up .pfloor{animation:floorin .95s ease-out both}
+@keyframes popup{0%{transform:perspective(calc(var(--u)*28)) rotateX(89deg)}45%{transform:perspective(calc(var(--u)*28)) rotateX(-16deg)}68%{transform:perspective(calc(var(--u)*28)) rotateX(20deg)}84%{transform:perspective(calc(var(--u)*28)) rotateX(8deg)}100%{transform:perspective(calc(var(--u)*28)) rotateX(16deg)}}
+@keyframes floorin{0%{opacity:.3}100%{opacity:1}}
+.bpop.spot .pp{animation:spot 1s ease-in-out infinite;transform-origin:50% 100%}
+.board.dim .bpop:not(.spot){opacity:.42}
+.cell .px,.cell.owned .band{position:relative;z-index:30}
+.cell.owned .band{order:2;font-size:calc(var(--u)*1.12)}
+.cell.owned .px{order:3}
+.cell.owned .tokens{bottom:calc(var(--u)*3.1)}
 
 /* ---------- 가운데 마당 ---------- */
 .hub{grid-area:2/2/9/9;border-radius:calc(var(--u)*1.6);padding:calc(var(--u)*2) calc(var(--u)*2.2);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.1);color:#fff;min-height:0;
@@ -1069,8 +1088,8 @@ function banner(text, kind = "", sub = "", ms = 1300){
   bannerTimer = setTimeout(() => { b.classList.add("out"); bannerTimer = setTimeout(() => { b.hidden = true; }, 300); }, RM ? 700 : ms);
 }
 function vignette(on, kind = ""){ const v = $("#vig"); v.className = on && PREF.fx ? "on " + kind : ""; }
-function spot(i, kind){ const el = $("#c" + i); el.classList.add("spot", kind); $("#board").classList.add("dim"); }
-function unspot(){ document.querySelectorAll(".cell.spot").forEach(e => e.classList.remove("spot", "danger", "gold")); $("#board").classList.remove("dim"); }
+function spot(i, kind){ const el = $("#c" + i); el.classList.add("spot", kind); $("#pu" + i)?.classList.add("spot"); $("#board").classList.add("dim"); }
+function unspot(){ document.querySelectorAll(".cell.spot,.bpop.spot").forEach(e => e.classList.remove("spot", "danger", "gold")); $("#board").classList.remove("dim"); }
 function center(el){ const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
 function flyCoins(fromEl, toEl, n = 6){
   if (!fromEl || !toEl) return;
@@ -1213,7 +1232,8 @@ const ICON = {
 };
 function buildBoard(){
   const bd = $("#board");
-  bd.querySelectorAll(".cell").forEach(c => c.remove());
+  bd.querySelectorAll(".cell,.bpop").forEach(c => c.remove());
+  const pops = [];
   for (let i = 0; i < 32; i++){
     const [r, c] = gridPos(i), t = typeOf(i), el = document.createElement("button");
     el.type = "button"; el.className = "cell"; el.id = "c" + i; el.style.gridArea = `${r}/${c}`;
@@ -1229,12 +1249,16 @@ function buildBoard(){
       el.classList.add("side" + (side + 1), s.type);
       el.dataset.band = `${SET().sides[side]} · ${s.type === "basic" ? "기본" : "심화"}`;
       el.innerHTML = `<div class="band"></div><div class="mid"></div><div class="px"></div>`;
+      const pop = document.createElement("div");
+      pop.className = "bpop"; pop.id = "pu" + i; pop.style.gridArea = `${r}/${c}`; pop.style.zIndex = 10 + r;
+      pops.push(pop);
     }
     el.insertAdjacentHTML("beforeend", `<div class="tokens"></div>`);
     el.setAttribute("aria-label", cellLabel(i));
     el.addEventListener("click", () => { if (!busy) cellInfo(i); });
     bd.appendChild(el);
   }
+  pops.forEach(p => bd.appendChild(p));
 }
 function cellLabel(i){ const t = typeOf(i); return t === "q" ? `${i}번 칸 ${lnd(i).n}` : `${i}번 칸 ${SPNAME[t]}`; }
 
@@ -1266,7 +1290,7 @@ function sideWins(x, y, d, h, rows, fill = "#e8d98a"){
   return o;
 }
 const flag = (x, y, h, c) => `<rect x="${x}" y="${y - h}" width="1" height="${h}" fill="#5b4636"/>` + poly([[x + 1, y - h],[x + 8, y - h + 2.4],[x + 1, y - h + 4.8]], c);
-const shadow = (x, y, w, d) => poly([[x - 2, y + 1.2],[x + w + 2, y + 1.2],[x + w + 2 + d * DX, y + 1.2 + d * DY],[x - 2 + d * DX, y + 1.2 + d * DY]], "rgba(0,0,0,.18)");
+const shadow = () => "";
 const WALL = "#fff6e6", WALL_S = "#e2d2b5", WALL_T = "#fffaf0", GOLD = "#ffcf4a", GOLD_D = "#d99a00", GLASS = "#bfe6ff", GLASS_D = "#86c3ec", DOOR = "#6b4426";
 function bldSVG(kind, lv){
   const C = "var(--oc)", D = "var(--od)", L = "var(--ol)";
@@ -1333,7 +1357,16 @@ function bldSVG(kind, lv){
       g += flag(cx - .5, cy - 8, 10, C);
     }
   }
-  return `<svg class="bld" viewBox="0 0 60 54" aria-hidden="true">${g}</svg>`;
+  return g;
+}
+// 팝업북: 바닥층(접힌 종이 받침 + 바닥에 드리운 그림자)은 판에 붙어 있고, 카드층(흰 칼선 테두리 + 건물)은 받침선을 축으로 일어서 있어요.
+const FOOT = {farm:[[6,57],[2,51],[6,58]], tower:[[15,43],[19,42],[14,50]], shop:[[13,45],[10,50],[5,56]]};
+function popHTML(kind, lv){
+  const g = bldSVG(kind, lv), [x0, x1] = FOOT[kind][lv - 1];
+  const flap = poly([[x0 - 2, 50.5],[x1 + 2, 50.5],[x1 + 5, 55.5],[x0 + 1, 55.5]], "#f6ead0", ' stroke="#a89062" stroke-width=".8"') +
+    `<line x1="${x0 - 1.5}" y1="50.5" x2="${x1 + 1.5}" y2="50.5" stroke="#b9a47c" stroke-width=".9" stroke-dasharray="1.6 1.2"/>`;
+  return `<div class="pp"><svg class="pfloor" viewBox="0 0 60 54" aria-hidden="true"><g class="sh" transform="translate(0 50.5) skewX(-42) scale(1 .4) translate(0 -50.5)">${g}</g>${flap}</svg>` +
+    `<svg class="pcard" viewBox="0 0 60 54" aria-hidden="true"><g class="ed">${g}</g><g class="ol">${g}</g>${g}</svg></div>`;
 }
 function fit(){
   const wrap = $("#stage"), narrow = innerWidth <= 860;
@@ -1349,6 +1382,7 @@ function renderCells(){
   for (let i = 0; i < 32; i++){
     if (typeOf(i) !== "q") continue;
     const el = $("#c" + i), b = S.b[i], L = lnd(i);
+    if (!$("#pu" + i)) continue;
     const sig = !b ? "e" : b.st === "wip" ? "w" : `b${b.o}.${b.lv || 1}`;
     const tsig = sig + (S.timeUp ? "g" : "");
     if (el.dataset.sig === tsig) continue;
@@ -1360,12 +1394,13 @@ function renderCells(){
     const band = el.querySelector(".band"), mid = el.querySelector(".mid"), px = el.querySelector(".px");
     if (b && b.st === "built"){
       const o = S.players[b.o], pc = PL[o.color], lv = b.lv || 1;
-      el.style.setProperty("--oc", pc.c); el.style.setProperty("--od", pc.d); el.style.setProperty("--ol", pc.l);
-      band.textContent = L.n;
-      if (rebuild) mid.innerHTML = bldSVG(L.k, lv) + `<span class="bname">${bName(i, lv)}</span>`;
+      [el, $("#pu" + i)].forEach(x => { x.style.setProperty("--oc", pc.c); x.style.setProperty("--od", pc.d); x.style.setProperty("--ol", pc.l); });
+      band.textContent = bName(i, lv);
+      if (rebuild){ mid.innerHTML = ""; const pop = $("#pu" + i); pop.innerHTML = popHTML(L.k, lv); pop.classList.remove("up"); void pop.offsetWidth; pop.classList.add("up"); }
       px.textContent = `통행 ${M(tollOf(i))}`;
     } else {
       ["--oc", "--od", "--ol"].forEach(v => el.style.removeProperty(v));
+      if (rebuild){ const pop = $("#pu" + i); pop.innerHTML = ""; pop.classList.remove("up"); }
       band.textContent = b ? "공사 중" : el.dataset.band;
       if (rebuild) mid.innerHTML = `<div class="nm2">${L.n}</div>`;
       px.textContent = b ? `반값 ${M(fullCost(i) / 2)}` : `땅값 ${M(fullCost(i))}`;
