@@ -338,7 +338,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .row-btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center}
 .row-btns .teacher{margin-right:auto;font-size:15px;color:var(--soft);text-decoration:underline;padding:8px 4px;min-height:44px}
 .card{align-self:center;width:min(360px,100%);aspect-ratio:3/2;border-radius:18px;padding:20px;display:flex;flex-direction:column;justify-content:center;gap:8px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.18);animation:flip .5s ease-out;border:4px solid #fff;outline:3px solid var(--rim)}
-.card.do{background:var(--s2)} .card.luck{background:var(--gold)}
+.card.do{background:var(--s2)} .card.luck{background:var(--gold)} .card.luck.bad{background:#f4a3a3}
 .card small{font-family:var(--f-display);font-size:17px;opacity:.75}
 .card p{margin:0;font-family:var(--f-display);font-size:25px;line-height:1.35;word-break:keep-all;text-wrap:balance}
 @keyframes flip{from{transform:rotateY(85deg) scale(.8)}to{transform:none}}
@@ -1030,13 +1030,13 @@ const MISSIONS = [
  {kind:"do",t:"친구들이 웃겨도 20초 동안 웃지 않기"},
  {kind:"do",t:"우리 모둠 주변 쓰레기 3개 줍기"},
  {kind:"do",t:"모둠 친구 3명 칭찬하기"},
- {kind:"luck",t:"은행에서 30억을 받아요",fx:"bank30"},
- {kind:"luck",t:"은행에서 15억을 받아요",fx:"bank15"},
- {kind:"luck",t:"모든 친구에게 10억씩 받아요",fx:"each10"},
- {kind:"luck",t:"원하는 친구 한 명에게 15억을 받아요",fx:"pick15"},
  {kind:"luck",t:"통행료 면제권 1장! 남의 건물에 도착했을 때 쓸 수 있어요",fx:"pass"},
  {kind:"luck",t:"출발점으로 가요 (월급을 받아요)",fx:"start"},
- {kind:"luck",t:"돼지저금통에 15억을 넣어요 (저금통에는 두 배가 쌓여요)",fx:"save15"},
+ {kind:"luck",t:"강제 청산! 내 땅 가운데 가장 비싼 곳(땅+건물)을 반값에 은행에 팔아요",fx:"liquidate",bad:1,tag:"찬스 카드 · 위기"},
+ {kind:"luck",t:"세금 고지서! 가진 건물 수만큼 은행에 돈을 내요 (건물 유지비 1채당 10억, 종합소득세 1채당 20억 중 하나)",fx:"tax",bad:1,tag:"찬스 카드 · 위기"},
+ {kind:"luck",t:"따뜻한 기부! 친구들이 현금의 30%씩 나에게 기부해요",fx:"donate",when:"last",tag:"꼴찌일 때만 나오는 카드"},
+ {kind:"luck",t:"노블레스 오블리주! 1등인 내가 총자산의 10%씩 모든 친구에게 나눠 줘요",fx:"noblesse",when:"first",bad:1,tag:"1등일 때만 나오는 카드"},
+ {kind:"luck",t:"노력하는 천재! 1등과의 총자산 차이의 절반(적어도 50억)을 받아요",fx:"genius",when:"notFirst",tag:"1등이 아닐 때만 나오는 카드"},
  {kind:"luck",t:"돼지저금통의 절반을 가져가요",fx:"piggyHalf"}
 ];
 const KEY = "bookmarble-v5", SEEN_KEY = "bookmarble-seen", PREF_KEY = "bookmarble-prefs";
@@ -2007,43 +2007,84 @@ async function roulette(p){
     }
   });
 }
+// 찬스 카드: when이 있으면 그 조건일 때만 나와요 (총자산 순위 기준)
+const isFirst = k => { const t = totals(); return t[k].tot === Math.max(...t.map(x => x.tot)) && t.some(x => x.tot < t[k].tot); };
+const isLast = k => { const t = totals(); return t[k].tot === Math.min(...t.map(x => x.tot)) && t.some(x => x.tot > t[k].tot); };
+const CARD_WHEN = {last:isLast, first:isFirst, notFirst:k => !isFirst(k) && totals().some(x => x.tot > totals()[k].tot)};
+const TAX = {upkeep:{n:"건물 유지비", per:10}, income:{n:"종합소득세", per:20}};   // 1채당 금액: 종합소득세 > 건물 유지비
+function nextCard(k){
+  for (let tries = 0; tries < 60; tries++){
+    if (S.deckPos >= S.deck.length){ S.deck = shuffle([...MISSIONS.keys()]); S.deckPos = 0; }
+    const m = MISSIONS[S.deck[S.deckPos++]];
+    if (!m.when || CARD_WHEN[m.when](k)) return m;
+  }
+  return MISSIONS[0];
+}
 async function drawCard(){
-  const p = cur();
-  if (S.deckPos >= S.deck.length){ S.deck = shuffle([...MISSIONS.keys()]); S.deckPos = 0; }
-  const m = MISSIONS[S.deck[S.deckPos++]];
+  const p = cur(), me = S.turn;
+  const m = nextCard(me);
   sfx.card();
-  const cardHTML = `<div class="card ${m.kind}"><small>${m.kind === "do" ? "교실 미션 · 성공하면 룰렛 도전 기회" : "행운 카드"}</small><p>${esc(m.t)}</p></div>`;
+  const cardHTML = `<div class="card ${m.kind}${m.bad ? " bad" : ""}"><small>${m.kind === "do" ? "교실 미션 · 성공하면 룰렛 도전 기회" : m.tag || "찬스 카드"}</small><p>${esc(m.t)}</p></div>`;
   if (m.kind === "do"){
     const ok = await choose(`${head("미션 카드", "", p)}${cardHTML}<p class="lead">모둠 친구들이 보고 성공인지 눌러 주세요.</p>`,
       [{label:"못 했어요", value:false, cls:"ghost"}, {label:"성공!", value:true}]);
     if (ok){ p.st.mission++; emote(p, "joy", 1000); await roulette(p); } else { addLog(`${nm(p)} 미션 실패`); emote(p, "cry"); }
     return;
   }
-  const others = S.players.filter(x => x !== p);
-  const take = (o, n) => { const a = Math.max(0, Math.min(n, o.cash)); o.cash -= a; return a; };   // 빚이 있는 친구에게서는 못 받아요
-  let msg = "";
+  const others = S.players.filter(x => x !== p), T = totals();
+  let msg = "", face = "joy";
   switch (m.fx){
-    case "bank30": p.cash += 30; msg = "은행에서 30억을 받았어요."; break;
-    case "bank15": p.cash += 15; msg = "은행에서 15억을 받았어요."; break;
-    case "each10": { let got = 0; others.forEach(o => { got += take(o, 10); }); p.cash += got; msg = `친구들에게 모두 ${M(got)}을 받았어요.`; faceAll(others.filter(o => o.cash >= 0), "mad"); break; }
     case "pass": p.pass++; msg = "통행료 면제권을 받았어요."; break;
     case "start": p.pos = 0; p.cash += SALARY; msg = `출발점으로 가서 월급 ${M(SALARY)}을 받았어요.`; break;
-    case "save15": { const a = Math.max(0, Math.min(SAVE, p.cash)); p.cash -= a; S.piggy += a * 2; msg = a ? `${M(a)}을 넣었더니 저금통에 ${M(a * 2)}이 쌓였어요.` : "넣을 돈이 없어요."; break; }
     case "piggyHalf": { const h = Math.floor(S.piggy / 10) * 5; S.piggy -= h; p.cash += h; msg = `저금통에서 ${M(h)}을 가져왔어요.`; break; }
-    case "pick15": {
-      const who = await choose(`${head("행운 카드", "", p)}${cardHTML}<p class="lead">누구에게 받을까요? (빚이 있는 친구에게서는 못 받아요)</p>`, others.map(o => ({label:`${esc(o.name)} (${o.cash < 0 ? "빚 " + M(-o.cash) : M(o.cash)})`, value:o, cls:"ghost"})));
-      const a = take(who, 15); p.cash += a; addLog(`${nm(p)} 행운 카드 · ${nm(who)}에게 ${M(a)}을 받음`);
-      flyCoins(cardEl(S.players.indexOf(who)), cardEl(S.turn), 4); render(); emote(p, "joy"); if (a) emote(who, "cry"); return;
+    case "liquidate": {
+      // 가장 비싼 내 땅(땅값 + 증축비)을 반값에 은행에 팔아요
+      const mine = Object.keys(S.b).map(Number).filter(i => S.b[i].st === "built" && S.b[i].o === me);
+      if (!mine.length){ msg = "팔 땅이 없어서 아무 일도 없어요. 휴!"; face = "wow"; break; }
+      const i = mine.reduce((a, b) => valueOf(b) > valueOf(a) ? b : a), v = valueOf(i), half = v / 2, bn = bName(i, lvOf(i));
+      spot(i, "danger"); shake(2); sfx.boom(); await sleep(900); unspot();
+      delete S.b[i]; p.cash += half;
+      msg = `${lnd(i).n}의 ${bn}(값 ${M(v)})을 반값인 ${M(half)}에 은행에 팔았어요. 이제 빈 땅이에요.`; face = "cry";
+      break;
+    }
+    case "tax": {
+      const n = T[me].n, kind = rnd(2) ? "income" : "upkeep", x = TAX[kind], pay = n * x.per;
+      banner(x.n, kind === "income" ? "red" : "purple", `건물 ${n}채 × ${M(x.per)}`); sfx.trap(); await sleep(1100);
+      if (!n){ msg = `${x.n} 고지서가 왔지만 건물이 없어서 낼 돈이 없어요.`; face = "wow"; break; }
+      p.cash -= pay;
+      msg = `${x.n}로 건물 ${n}채 × ${M(x.per)} = ${M(pay)}을 은행에 냈어요.${p.cash < 0 ? ` 모자란 만큼 은행 빚이 생겼어요 (빚 ${M(-p.cash)}).` : ""}`; face = "cry";
+      break;
+    }
+    case "donate": {
+      let got = 0; const gave = [];
+      others.forEach(o => { const a = r5(Math.max(0, o.cash) * .3); if (a){ o.cash -= a; got += a; gave.push(o); flyCoins(cardEl(S.players.indexOf(o)), cardEl(me), 3); } });
+      p.cash += got; msg = `친구들이 현금의 30%씩, 모두 ${M(got)}을 기부했어요.`;
+      faceAll(gave, "wow");
+      break;
+    }
+    case "noblesse": {
+      const a = r5(Math.max(0, T[me].tot) * .1);
+      others.forEach(o => { o.cash += a; flyCoins(cardEl(me), cardEl(S.players.indexOf(o)), 3); });
+      p.cash -= a * others.length;
+      msg = `1등인 내가 총자산의 10%인 ${M(a)}씩 친구 ${others.length}명에게 나눠 줬어요 (모두 ${M(a * others.length)}).${p.cash < 0 ? ` 현금이 모자라 은행 빚이 생겼어요 (빚 ${M(-p.cash)}).` : ""}`;
+      face = "wow"; faceAll(others, "joy");
+      break;
+    }
+    case "genius": {
+      const top = Math.max(...T.map(x => x.tot)), gap = top - T[me].tot, a = Math.max(50, r5(gap / 2));
+      p.cash += a; msg = `1등과의 차이 ${M(gap)}의 절반${r5(gap / 2) < 50 ? "보다 50억이 커서 50억" : `인 ${M(a)}`}을 은행에서 받았어요.`;
+      banner("노력하는 천재!", "gold", `+${M(a)}`); sfx.fanfare(); confetti(24);
+      break;
     }
   }
-  addLog(`${nm(p)} 행운 카드 · ${esc(msg)}`); render(); emote(p, m.fx === "save15" ? "wow" : "joy");
-  return info(`${head("행운 카드", "", p)}${cardHTML}<p class="lead">${esc(msg)}</p>`);
+  addLog(`${nm(p)} 찬스 카드 · ${esc(msg)}`); render(); emote(p, face);
+  return info(`${head("찬스 카드", "", p)}${cardHTML}<p class="lead">${esc(msg)}</p>`);
 }
 
 function cellInfo(i){
   const t = typeOf(i);
   if (t !== "q"){
-    const d = {start:`지나가거나 도착하면 월급 ${M(SALARY)}.`, job:`쉬운 알바(1분)를 맞히면 +${M(JOB.easy)}, 어려운 알바(${JOB_T.hard}초, 더 헷갈리는 문제)를 맞히면 +${M(JOB.hard)}.`, mission:"카드를 뽑아 교실 미션(성공하면 룰렛 도전 기회)이나 행운 카드를 받아요.",
+    const d = {start:`지나가거나 도착하면 월급 ${M(SALARY)}.`, job:`쉬운 알바(1분)를 맞히면 +${M(JOB.easy)}, 어려운 알바(${JOB_T.hard}초, 더 헷갈리는 문제)를 맞히면 +${M(JOB.hard)}.`, mission:"카드를 뽑아 교실 미션(성공하면 룰렛 도전 기회)이나 찬스 카드(좋은 일도, 위기도 있어요)를 받아요.",
       maze:"갇히면 최대 2턴. 더블이나 문제 정답이면 탈출.", save:`${M(SAVE)}을 저축해요. 돼지저금통에는 두 배가 쌓여요.`, leap:"원하면 미로를 뺀 아무 칸으로 날아가요.", piggy:`쌓인 돈을 모두 가져가요. 지금 ${M(S.piggy)}.`}[t];
     return info(`<h2>${SPNAME[t]}</h2><p class="lead">${d}</p>`, "닫기");
   }
@@ -2082,6 +2123,7 @@ function showRules(){
    <li><b>책 속 미로</b> 최대 2턴 갇혀요. 더블이나 맞춤법·낱말 문제 정답이면 탈출.</li>
    <li><b>랜덤 도약</b> 원하면 미로를 뺀 아무 칸으로 날아가요. 안 하면 다음에 여기서 출발.</li>
    <li><b>미션 카드</b> 교실 미션에 성공하면 보상 룰렛에 <b>도전할지 골라요</b>. 룰렛: 가진 돈 −30% · −20억 · 꽝 · +30억 · 가진 돈 +50%.</li>
+   <li><b>찬스 카드</b> 면제권 · 출발점으로 · 저금통 절반 · 강제 청산(가장 비싼 내 땅을 반값에 은행에 팔기) · 세금(건물 1채당 유지비 10억 또는 종합소득세 20억) · 기부(꼴찌일 때만: 친구들 현금의 30%씩 받기) · 노블레스 오블리주(1등일 때만: 총자산의 10%씩 친구들에게 주기) · 노력하는 천재(1등이 아닐 때만: 1등과 차이의 절반, 적어도 50억 받기).</li>
    <li><b>황금 라운드</b> 시간이 끝나면 마지막 사람 차례까지 한 바퀴를 더 해요. 이때는 통행료가 2배!</li>
    <li><b>끝</b> 현금 + 건물값(땅값과 증축비, 빚은 뺌)이 가장 많은 사람이 이겨요. 판정이 이상하면 선생님을 불러요.</li></ol>`, "닫기");
 }
